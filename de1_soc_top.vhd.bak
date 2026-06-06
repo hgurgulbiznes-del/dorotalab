@@ -1,0 +1,88 @@
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity de1_soc_top is
+    Port (
+        SW      : in  STD_LOGIC_VECTOR(9 downto 0);  
+        KEY     : in  STD_LOGIC_VECTOR(2 downto 0);  
+        LEDR    : out STD_LOGIC_VECTOR(9 downto 0)   
+    );
+end de1_soc_top;
+
+architecture Structural of de1_soc_top is
+
+    component alu_module is
+        Port (
+            arg1     : in  STD_LOGIC_VECTOR(15 downto 0);
+            arg2     : in  STD_LOGIC_VECTOR(15 downto 0);
+            op_code  : in  STD_LOGIC_VECTOR(2 downto 0);
+            wynik    : out STD_LOGIC_VECTOR(15 downto 0);
+            flag_C   : out STD_LOGIC;
+            flag_Z   : out STD_LOGIC;
+            flag_S   : out STD_LOGIC;
+            flag_P   : out STD_LOGIC
+        );
+    end component;
+
+    signal r_arg1    : STD_LOGIC_VECTOR(15 downto 0) := (others => '0');
+    signal r_arg2    : STD_LOGIC_VECTOR(15 downto 0) := (others => '0');
+    signal r_op_code : STD_LOGIC_VECTOR(2 downto 0)  := (others => '0');
+    
+    signal w_wynik    : STD_LOGIC_VECTOR(15 downto 0);
+    signal w_c, w_z, w_s, w_p : STD_LOGIC;
+
+begin
+
+    -- KEY(0) zatrzaskuje argument 1 (Starszy lub młodszy bajt zależnie od SW(9))
+    process(KEY(0))
+    begin
+        if falling_edge(KEY(0)) then
+            if SW(9) = '0' then
+                r_arg1(7 downto 0)  <= SW(7 downto 0);  
+            else
+                r_arg1(15 downto 8) <= SW(7 downto 0);  
+            end if;
+        end if;
+    end process;
+
+    -- KEY(1) zatrzaskuje argument 2 (Starszy lub młodszy bajt zależnie od SW(9))
+    process(KEY(1))
+    begin
+        if falling_edge(KEY(1)) then
+            if SW(9) = '0' then
+                r_arg2(7 downto 0)  <= SW(7 downto 0);  
+            else
+                r_arg2(15 downto 8) <= SW(7 downto 0);  
+            end if;
+        end if;
+    end process;
+
+    -- KEY(2) zatrzaskuje kod operacji
+    process(KEY(2))
+    begin
+        if falling_edge(KEY(2)) then
+            r_op_code <= SW(2 downto 0); 
+        end if;
+    end process;
+
+    -- Instancja ALU
+    ALU_INST : alu_module
+        port map (
+            arg1     => r_arg1,
+            arg2     => r_arg2,
+            op_code  => r_op_code,
+            wynik    => w_wynik,
+            flag_C   => w_c,
+            flag_Z   => w_z,
+            flag_S   => w_s,
+            flag_P   => w_p
+        );
+
+    -- Mapowanie wyjść
+    LEDR(9) <= w_c; 
+    LEDR(8) <= w_z; 
+    LEDR(7) <= w_s; 
+    LEDR(6) <= w_p; 
+    LEDR(5 downto 0) <= w_wynik(5 downto 0);
+
+end Structural;
